@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="Accelerated Year 1 English tracker PWA with XP, badges, parent comprehension checks, tricky words log, localStorage persistence, streak-safe skipped days, and printable worksheets." />
+  <title>Year 1 Rocket — Reading, Writing &amp; Comprehension Tracker</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b33;
+      --panel-2: #192444;
+      --text: #f3f6ff;
+      --muted: #9fb0d9;
+      --accent: #6c63ff;
+      --accent-2: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px 14px 28px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .pills {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .bar-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.25s ease;
+    }
+
+    .week-row, .day-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+
+    .chip, .day-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .chip.active, .day-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .day-btn {
+      min-width: 78px;
+      text-align: center;
+    }
+
+    .day-btn.skipped {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .eyebrow {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-2);
+      font-weight: 700;
+    }
+
+    .mission {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+
+    .mission input {
+      margin-top: 3px;
+      width: 18px;
+      height: 18px;
+      accent-color: var(--ok);
+    }
+
+    .mission-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mission-desc {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .skip-banner {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .btn-skip {
+      width: 100%;
+      justify-content: center;
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      margin-top: 10px;
+    }
+
+    .reason-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .stars {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .star-btn {
+      font-size: 1.35rem;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .star-btn.active {
+      color: var(--warn);
+      border-color: var(--warn);
+    }
+
+    .printable-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .printable-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .word-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .word-form input {
+      flex: 1;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .word-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      margin-bottom: 8px;
+    }
+
+    .badge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .badge {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      opacity: 0.55;
+    }
+
+    .badge.unlocked {
+      opacity: 1;
+      border-color: rgba(34, 197, 94, 0.55);
+    }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(11, 16, 32, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px;
+      z-index: 20;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      padding: 6px 4px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--text);
+      background: rgba(108, 99, 255, 0.22);
+    }
+
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .hidden { display: none; }
+
+    @media print {
+      .bottom-nav, .week-row, .day-row, .bars, .pills, .btn-skip, .word-form { display: none !important; }
+      body { background: #fff; color: #000; padding: 0; }
+      .card, .mission, .printable-item { background: #fff; color: #000; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <div class="brand">
+        <div class="brand-icon">🚀</div>
+        <div>
+          <h1>Year 1 Rocket</h1>
+          <p id="levelLabel">Level 1 • Cadet Explorer</p>
+        </div>
+      </div>
+      <div class="pills">
+        <div class="pill" id="streakPill">🔥 0</div>
+        <div class="pill" id="xpPill">⚡ 0 XP</div>
+      </div>
+    </div>
+
+    <div class="bars">
+      <div class="bar-card">
+        <div class="bar-meta">
+          <span id="lvlMeta">LVL 1</span>
+          <span id="xpMeta">0 / 150 XP</span>
+        </div>
+        <div class="track"><div class="fill" id="xpFill" style="width:0%"></div></div>
+      </div>
+      <div class="bar-card">
+        <div class="bar-meta">
+          <span>CURRICULUM</span>
+          <span id="currMeta">0%</span>
+        </div>
+        <div class="track"><div class="fill" id="currFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- TAB 1: MISSIONS -->
+    <section id="tab-missions">
+      <div class="week-row" id="weekRow"></div>
+      <div class="card" style="padding:12px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div class="eyebrow" id="weekEyebrow">WEEK 1 FOCUS</div>
+            <div id="weekFocus" style="font-weight:700;margin-top:2px;"></div>
+          </div>
+          <div class="pill" id="activeDaysPill">0/30 Days</div>
+        </div>
+      </div>
+      <div class="day-row" id="dayRow"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow" id="dayEyebrow">WEEK 1 • DAY 1</div>
+            <h2 id="dayTitle" style="margin:4px 0 0;font-size:1.2rem;"></h2>
+          </div>
+          <div style="text-align:right;">
+            <div id="dayDoneCount" style="font-weight:700;color:var(--ok);">0/3 Done</div>
+            <div class="muted">+25 XP each</div>
+          </div>
+        </div>
+
+        <div id="skipBanner" class="skip-banner hidden">
+          <div style="font-weight:700;color:var(--accent-2);">🏝️ Adventure / Rest Day</div>
+          <p id="skipDetail" class="muted" style="margin:6px 0 10px;"></p>
+          <button class="btn btn-primary" id="unskipBtn" type="button">↩ Un-skip &amp; Resume Day</button>
+        </div>
+
+        <div id="missionsList"></div>
+
+        <div class="card" style="background:var(--panel-2);margin:14px 0 0;">
+          <div style="font-weight:700;">👥 Parent Comprehension Check</div>
+          <div class="muted">Rate accuracy &amp; understanding (+10 XP bonus for 3★)</div>
+          <div class="stars" id="starsRow"></div>
+        </div>
+
+        <button class="btn btn-skip" id="toggleSkipPickerBtn" type="button">
+          🏝️ Skip Day (Rest / Vacation Care) — Streak Safe
+        </button>
+        <div id="skipPicker" class="hidden" style="margin-top:10px;">
+          <div class="muted">Choose a reason (streak stays safe):</div>
+          <div class="reason-row">
+            <button class="btn reason-btn" data-reason="Vacation Care" type="button">🎒 Vacation Care</button>
+            <button class="btn reason-btn" data-reason="Out & About" type="button">🚗 Out &amp; About</button>
+            <button class="btn reason-btn" data-reason="Newborn Day" type="button">👶 Newborn Day</button>
+            <button class="btn reason-btn" data-reason="Rest Day" type="button">🏝️ Rest Day</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRINTABLES -->
+    <section id="tab-printables" class="hidden">
+      <div class="card">
+        <div class="eyebrow">SIBLING FOLDER: ./printables/</div>
+        <h2 style="margin:4px 0 6px;font-size:1.15rem;">Printable Worksheets for Ben</h2>
+        <p class="muted" style="margin:0 0 12px;">
+          Each link opens a file inside <code>./printables/</code> next to <code>index.html</code>. Check off completed sheets to save Ben's progress locally.
+        </p>
+        <div id="printablesList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TRICKY WORDS -->
+    <section id="tab-words" class="hidden">
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:1.15rem;">Tricky Words Log</h2>
+        <p class="muted" style="margin:0 0 12px;">Capture words Ben guesses or misreads during shared reading.</p>
+        <form class="word-form" id="wordForm">
+          <input id="wordInput" type="text" placeholder="Add a word (e.g. though, because)..." required />
+          <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+        <div id="wordsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TROPHIES -->
+    <section id="tab-trophies" class="hidden">
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:1.15rem;">Trophies &amp; Backup</h2>
+        <div class="badge-grid" id="badgesGrid" style="margin-bottom:14px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" id="exportBtn" type="button">Export JSON Backup</button>
+          <button class="btn" id="resetBtn" type="button">Reset Local Data</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Primary navigation">
+    <button class="nav-btn active" data-tab="missions" type="button">🚀 Missions</button>
+    <button class="nav-btn" data-tab="printables" type="button">🖨️ Printables</button>
+    <button class="nav-btn" data-tab="words" type="button">📖 Tricky Words</button>
+    <button class="nav-btn" data-tab="trophies" type="button">🏆 Trophies</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'year1_rocket_v1';
+
+    const CURRICULUM = [
+      { week: 1, focus: 'Split digraphs (a-e, i-e, o-e, u-e) & letter sizing', days: [
+        { title: "Magic 'e' Launchpad", tasks: [
+          ['Morning • Writing & Sizing', "Write 'cake, make, late, game' on lined paper with neat lowercase sizing and finger spaces."],
+          ['Afternoon • Phonics Word Lab', "On the whiteboard, turn 'cap→cape', 'tap→tape', 'mat→mate' and explain how Magic 'e' changes the vowel."],
+          ['Evening • Reading & Check', "Read 1–2 pages aloud. Ask 2 literal questions: 'Who is in the story?' and 'Where are they?'"]
+        ]},
+        { title: 'Long i & o Builders', tasks: [
+          ['Morning • Copy & Check', "Write 'bike, time, hope, stone' neatly; underline the split digraphs."],
+          ['Afternoon • Sound Swap', "Swap one letter on the whiteboard: 'hope → rope → rode → ride'."],
+          ['Evening • Retell', "Have Ben retell the story in 2 sentences without looking at the book."]
+        ]},
+        { title: 'Sentence Framing', tasks: [
+          ['Morning • Mini Sentences', "Write two sentences using 'smile' and 'bone'."],
+          ['Afternoon • Dictation', "Read a short sentence aloud for Ben to write with a capital and full stop."],
+          ['Evening • Word Hunt', "Spot 3 long-vowel words in tonight's book."]
+        ]},
+        { title: 'Cube & Tune Lab', tasks: [
+          ['Morning • Handwriting Sprint', "Write 'cube, tube, flute, rule' with consistent tall/tail heights."],
+          ['Afternoon • Odd One Out', "Compare short vs. long vowels ('cub/cube', 'hop/hope')."],
+          ['Evening • Why Question', "Ask one 'why' question about a character's choice."]
+        ]},
+        { title: 'Week 1 Review', tasks: [
+          ['Morning • Star Page', "Write 3 sentences about Ben's favourite activity this week."],
+          ['Afternoon • Whiteboard Quiz', "Spell 6 split-digraph words from memory."],
+          ['Evening • Free Choice Read', "Read together for fun and log any tricky words."]
+        ]}
+      ]},
+      { week: 2, focus: 'Vowel teams (ai, ay, ee, ea, oa, ow)', days: [
+        { title: 'Rain & Play', tasks: [
+          ['Morning • Word Families', "Write 'rain, train, play, stay' on lined paper."],
+          ['Afternoon • Rule Check', "Discuss when 'ai' is usually in the middle and 'ay' at the end."],
+          ['Evening • Clues', "Ask Ben to predict what happens next before turning a page."]
+        ]},
+        { title: 'Green Team', tasks: [
+          ['Morning • Double e & ea', "Write 'tree, sleep, leaf, read' neatly."],
+          ['Afternoon • Sort on Board', "Group words by sound rather than spelling."],
+          ['Evening • Meaning Check', "Ask what a new word means in context."]
+        ]},
+        { title: 'Boat & Snow', tasks: [
+          ['Morning • Sentences', "Write two sentences using 'boat' and 'window'."],
+          ['Afternoon • Swap Challenge', "Change 'coat → goat → boat'."],
+          ['Evening • Summary', "Name the beginning, middle, and end."]
+        ]},
+        { title: 'Proofreading', tasks: [
+          ['Morning • Spot the Fix', "Copy 2 sentences with missing punctuation and fix them."],
+          ['Afternoon • Speed Read', "Read a short paragraph twice for smoother pacing."],
+          ['Evening • Character Check', "How is the main character feeling and why?"]
+        ]},
+        { title: 'Week 2 Review', tasks: [
+          ['Morning • Journal', "Write 3–4 connected sentences about a trip or game."],
+          ['Afternoon • Dictation', "Write 2 short sentences using vowel teams."],
+          ['Evening • Read & Log', "Add any tricky words to the Tricky Words tab."]
+        ]}
+      ]},
+      { week: 3, focus: 'Conjunctions (and, but, so, because) & spacing', days: [
+        { title: 'Joining Ideas', tasks: [
+          ['Morning • Because Practice', "Finish 'I smiled because...' and 'We stayed inside because...'"],
+          ['Afternoon • Board Link', "Join two short sentences using 'but' or 'so'."],
+          ['Evening • Cause & Effect', "Ask what caused the main problem in the chapter."]
+        ]},
+        { title: 'Contrast with But', tasks: [
+          ['Morning • Neat Spacing', "Write 3 sentences with clear finger spaces."],
+          ['Afternoon • Contrast Game', "Make opposite pairs on the whiteboard."],
+          ['Evening • Read Aloud', "Pause at commas and full stops."]
+        ]},
+        { title: 'So What Happened?', tasks: [
+          ['Morning • Story Bridge', "Write a 3-sentence sequence using 'so'."],
+          ['Afternoon • Edit Pass', "Check every sentence starts with a capital."],
+          ['Evening • Evidence', "Point to the sentence in the book that proves an answer."]
+        ]},
+        { title: 'Compound Sentences', tasks: [
+          ['Morning • Copy & Expand', "Expand 2 simple sentences with a conjunction."],
+          ['Afternoon • Word Relay', "Build noun + verb + detail on the board."],
+          ['Evening • Vocabulary', "Pick one strong verb from the book."]
+        ]},
+        { title: 'Week 3 Review', tasks: [
+          ['Morning • Mini Paragraph', "Write 4 sentences using at least 2 conjunctions."],
+          ['Afternoon • Quick Quiz', "Choose the best joining word for 4 clues."],
+          ['Evening • Shared Read', "Enjoy a full picture book or chapter."]
+        ]}
+      ]},
+      { week: 4, focus: 'R-controlled vowels (ar, or, er, ir, ur)', days: [
+        { title: 'Car & Storm', tasks: [
+          ['Morning • AR / OR', "Write 'shark, start, storm, sport'."],
+          ['Afternoon • Bossy R', "Explain how 'r' changes the vowel sound."],
+          ['Evening • Questioning', "Ask one inference question."]
+        ]},
+        { title: 'Fern, Bird & Burn', tasks: [
+          ['Morning • ER / IR / UR', "Write 'fern, bird, shirt, turn'."],
+          ['Afternoon • Board Sort', "Sort by spelling pattern."],
+          ['Evening • Fluency', "Re-read a tricky paragraph smoothly."]
+        ]},
+        { title: 'Descriptive Writing', tasks: [
+          ['Morning • Adjectives', "Write 3 sentences describing a place with 'r' words."],
+          ['Afternoon • Dictation', "Spell 5 r-controlled words."],
+          ['Evening • Word Hunt', "Find 3 r-controlled words while reading."]
+        ]},
+        { title: 'Editing Focus', tasks: [
+          ['Morning • Line Alignment', "Check that tall letters touch the top line."],
+          ['Afternoon • Fix Mistakes', "Correct 2 intentionally misspelled words."],
+          ['Evening • Retell', "Summarise in 30 seconds."]
+        ]},
+        { title: 'Week 4 Review', tasks: [
+          ['Morning • Star Writing', "Write a 5-sentence mini-story."],
+          ['Afternoon • Review Game', "Read 8 target words aloud."],
+          ['Evening • Free Read', "Ben's choice."]
+        ]}
+      ]},
+      { week: 5, focus: 'Contractions & apostrophes', days: [
+        { title: "Don't & Can't", tasks: [
+          ['Morning • Apostrophe Care', "Write \"don't, can't, won't, didn't\"."],
+          ['Afternoon • Unpack Them', "Match each contraction to its two words."],
+          ['Evening • Spot Check', "Circle/point out contractions in print."]
+        ]},
+        { title: "I'm & It's", tasks: [
+          ['Morning • Sentences', "Write 3 sentences using \"I'm\" or \"we're\"."],
+          ['Afternoon • Board Swap', "Turn 'he is' into \"he's\"."],
+          ['Evening • Meaning', "Check dialogue tone."]
+        ]},
+        { title: 'Dialogue Basics', tasks: [
+          ['Morning • Copy Speech', "Copy 2 short lines of dialogue neatly."],
+          ['Afternoon • Voice Acting', "Read dialogue in character."],
+          ['Evening • Comprehension', "Who is speaking and why?"]
+        ]},
+        { title: 'Accuracy Drill', tasks: [
+          ['Morning • Dictation', "Write 2 sentences containing contractions."],
+          ['Afternoon • Trap Check', "Avoid guessing the first letter of long words."],
+          ['Evening • Review Words', "Re-test saved Tricky Words."]
+        ]},
+        { title: 'Week 5 Review', tasks: [
+          ['Morning • Comic Strip', "Draw 3 panels with short speech bubbles."],
+          ['Afternoon • Quiz', "Match 6 contractions."],
+          ['Evening • Read Together', "Celebrate steady progress."]
+        ]}
+      ]},
+      { week: 6, focus: 'Silent letters, prefixes & Year 1 mastery', days: [
+        { title: 'Kn & Wr', tasks: [
+          ['Morning • Silent Starts', "Write 'knee, knock, write, wrap'."],
+          ['Afternoon • Sound Check', "Explain why the first letter is silent."],
+          ['Evening • Deep Check', "Ask 'What might happen next?'"]
+        ]},
+        { title: 'Un- & Re-', tasks: [
+          ['Morning • Prefixes', "Write 'undo, replay, rewrite, unfair'."],
+          ['Afternoon • Meaning Shift', "Show how 're-' means again."],
+          ['Evening • Vocabulary', "Use one prefixed word in speech."]
+        ]},
+        { title: 'Multi-Sentence Writing', tasks: [
+          ['Morning • 5-Sentence Story', "Write a complete short story with a title."],
+          ['Afternoon • Self-Edit', "Check capitals, spacing, and endings."],
+          ['Evening • Read to Parent', "Present the story aloud."]
+        ]},
+        { title: 'Comprehension Mastery', tasks: [
+          ['Morning • Fact vs. Opinion', "Write 1 fact and 1 opinion about a book."],
+          ['Afternoon • Speed + Accuracy', "Read a short passage without rushing."],
+          ['Evening • Tricky Words Sweep', "Mark mastered words in the log."]
+        ]},
+        { title: 'Graduation Showcase', tasks: [
+          ['Morning • Rocket Letter', "Write a short note about what Ben loved in Year 1 prep."],
+          ['Afternoon • Board Victory', "Spell 8 mixed Year 1 words."],
+          ['Evening • Celebration Read', "Pick any favourite book."]
+        ]}
+      ]}
+    ];
+
+    const PRINTABLES = [
+      { id: 'p-w1', week: 1, title: "Week 1: Magic 'e' Handwriting & Sizing", file: './printables/w1-magic-e-handwriting.pdf', xp: 20 },
+      { id: 'p-w2', week: 2, title: 'Week 2: Vowel Teams Sort & Trace', file: './printables/w2-vowel-teams-sort.pdf', xp: 20 },
+      { id: 'p-w3', week: 3, title: 'Week 3: Conjunctions & Sentence Builders', file: './printables/w3-sentence-builders.pdf', xp: 20 },
+      { id: 'p-w4', week: 4, title: 'Week 4: Bossy-R Word Hunt Sheet', file: './printables/w4-r-controlled-hunt.pdf', xp: 20 },
+      { id: 'p-w5', week: 5, title: 'Week 5: Contractions Lab Worksheet', file: './printables/w5-contractions-lab.pdf', xp: 20 },
+      { id: 'p-w6', week: 6, title: 'Week 6: Comprehension & Story Pack', file: './printables/w6-comprehension-pack.pdf', xp: 25 }
+    ];
+
+    const BADGES = [
+      { id: 'first-mission', name: 'First Ignition', desc: 'Complete your first mission', check: s => s.completedMissions.length >= 1 },
+      { id: 'skip-smart', name: 'Balanced Explorer', desc: 'Use Skip Day without losing your streak', check: s => Object.keys(s.skippedDays).length >= 1 },
+      { id: 'comprehension-pro', name: 'Deep Thinker', desc: 'Earn a 3-star Parent Check', check: s => Object.values(s.ratings).some(r => r === 3) },
+      { id: 'printer-pro', name: 'Paper Trail', desc: 'Mark 3 printable sheets completed', check: s => s.completedPrintables.length >= 3 },
+      { id: 'word-hunter', name: 'Word Tamer', desc: 'Master 3 tricky words', check: s => s.trickyWords.filter(w => w.mastered).length >= 3 }
+    ];
+
+    const DEFAULT_STATE = {
+      selectedWeek: 1,
+      selectedDay: 1,
+      activeTab: 'missions',
+      streak: 0,
+      lastActiveDate: null,
+      completedMissions: [],
+      completedPrintables: [],
+      skippedDays: {},
+      ratings: {},
+      trickyWords: [
+        { id: 'w1', text: 'because', mastered: false },
+        { id: 'w2', text: 'though', mastered: false }
+      ]
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function dayKey(w = state.selectedWeek, d = state.selectedDay) {
+      return `w${w}-d${d}`;
+    }
+
+    function touchStreak() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.lastActiveDate === today) return;
+      if (!state.lastActiveDate) {
+        state.streak = 1;
+      } else {
+        const prev = new Date(state.lastActiveDate + 'T00:00:00');
+        const curr = new Date(today + 'T00:00:00');
+        const diffDays = Math.round((curr - prev) / 86400000);
+        state.streak = diffDays === 1 ? state.streak + 1 : 1;
+      }
+      state.lastActiveDate = today;
+    }
+
+    function computeXP() {
+      const missionXP = state.completedMissions.length * 25;
+      const starBonus = Object.values(state.ratings).filter(r => r === 3).length * 10;
+      const printXP = PRINTABLES
+        .filter(p => state.completedPrintables.includes(p.id))
+        .reduce((sum, p) => sum + p.xp, 0);
+      return missionXP + starBonus + printXP;
+    }
+
+    function render() {
+      const xp = computeXP();
+      const level = Math.floor(xp / 150) + 1;
+      const xpInLevel = xp % 150;
+
+      document.getElementById('levelLabel').textContent = `Level ${level} • Cadet Explorer`;
+      document.getElementById('streakPill').textContent = `🔥 ${state.streak}`;
+      document.getElementById('xpPill').textContent = `⚡ ${xp} XP`;
+      document.getElementById('lvlMeta').textContent = `LVL ${level}`;
+      document.getElementById('xpMeta').textContent = `${xpInLevel} / 150 XP`;
+      document.getElementById('xpFill').style.width = `${(xpInLevel / 150) * 100}%`;
+
+      const totalDays = 30;
+      const skippedCount = Object.keys(state.skippedDays).length;
+      const activeDays = Math.max(totalDays - skippedCount, 1);
+      const completedDays = CURRICULUM.flatMap(w => w.days.map((_, idx) => {
+        const k = `w${w.week}-d${idx + 1}`;
+        if (state.skippedDays[k]) return 0;
+        const done = [0, 1, 2].filter(i => state.completedMissions.includes(`${k}-m${i}`)).length;
+        return done === 3 ? 1 : 0;
+      })).reduce((a, b) => a + b, 0);
+
+      const currPct = Math.round((completedDays / activeDays) * 100);
+      document.getElementById('currMeta').textContent = `${currPct}%`;
+      document.getElementById('currFill').style.width = `${currPct}%`;
+      document.getElementById('activeDaysPill').textContent = `${completedDays}/${activeDays} Active Days`;
+
+      ['missions', 'printables', 'words', 'trophies'].forEach(tab => {
+        document.getElementById(`tab-${tab}`).classList.toggle('hidden', state.activeTab !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+      });
+
+      const weekRow = document.getElementById('weekRow');
+      weekRow.innerHTML = '';
+      CURRICULUM.forEach(w => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip ${state.selectedWeek === w.week ? 'active' : ''}`;
+        btn.textContent = `Week ${w.week}`;
+        btn.onclick = () => { state.selectedWeek = w.week; state.selectedDay = 1; saveState(); render(); };
+        weekRow.appendChild(btn);
+      });
+
+      const weekObj = CURRICULUM[state.selectedWeek - 1];
+      document.getElementById('weekEyebrow').textContent = `WEEK ${weekObj.week} FOCUS`;
+      document.getElementById('weekFocus').textContent = weekObj.focus;
+
+      const dayRow = document.getElementById('dayRow');
+      dayRow.innerHTML = '';
+      const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+      weekObj.days.forEach((_, idx) => {
+        const d = idx + 1;
+        const k = dayKey(weekObj.week, d);
+        const isSkipped = Boolean(state.skippedDays[k]);
+        const doneCount = [0, 1, 2].filter(i => state.completedMissions.includes(`${k}-m${i}`)).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `day-btn ${state.selectedDay === d ? 'active' : ''} ${isSkipped ? 'skipped' : ''}`;
+        btn.innerHTML = `<div>${dayNames[idx]}</div><div style="font-size:0.76rem;opacity:0.85;">${isSkipped ? '🏝️ Skip' : `${doneCount}/3`}</div>`;
+        btn.onclick = () => { state.selectedDay = d; saveState(); render(); };
+        dayRow.appendChild(btn);
+      });
+
+      const dayObj = weekObj.days[state.selectedDay - 1];
+      const k = dayKey();
+      const skipInfo = state.skippedDays[k];
+
+      document.getElementById('dayEyebrow').textContent = `WEEK ${weekObj.week} • DAY ${state.selectedDay}`;
+      document.getElementById('dayTitle').textContent = dayObj.title;
+
+      const skipBanner = document.getElementById('skipBanner');
+      if (skipInfo) {
+        skipBanner.classList.remove('hidden');
+        document.getElementById('skipDetail').textContent =
+          `Reason: ${skipInfo.reason}. Streak is safe and this day is excluded from your progress denominator.`;
+      } else {
+        skipBanner.classList.add('hidden');
+      }
+
+      const missionsList = document.getElementById('missionsList');
+      missionsList.innerHTML = '';
+      let doneToday = 0;
+      dayObj.tasks.forEach(([title, desc], idx) => {
+        const mId = `${k}-m${idx}`;
+        const checked = state.completedMissions.includes(mId);
+        if (checked) doneToday++;
+        const label = document.createElement('label');
+        label.className = 'mission';
+        label.innerHTML = `
+          <input type="checkbox" ${checked ? 'checked' : ''} />
+          <div style="flex:1;">
+            <div class="mission-title"><span>${title}</span><span style="color:var(--ok);">+25 XP</span></div>
+            <div class="mission-desc">${desc}</div>
+          </div>`;
+        label.querySelector('input').onchange = (e) => {
+          if (e.target.checked) {
+            if (!state.completedMissions.includes(mId)) state.completedMissions.push(mId);
+            touchStreak();
+          } else {
+            state.completedMissions = state.completedMissions.filter(x => x !== mId);
+          }
+          saveState();
+          render();
+        };
+        missionsList.appendChild(label);
+      });
+      document.getElementById('dayDoneCount').textContent = `${doneToday}/3 Done`;
+
+      const starsRow = document.getElementById('starsRow');
+      starsRow.innerHTML = '';
+      const currentRating = state.ratings[k] || 0;
+      [1, 2, 3].forEach(n => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `star-btn ${currentRating >= n ? 'active' : ''}`;
+        b.textContent = '★';
+        b.onclick = () => {
+          state.ratings[k] = state.ratings[k] === n ? 0 : n;
+          touchStreak();
+          saveState();
+          render();
+        };
+        starsRow.appendChild(b);
+      });
+
+      const printablesList = document.getElementById('printablesList');
+      printablesList.innerHTML = '';
+      PRINTABLES.forEach(p => {
+        const done = state.completedPrintables.includes(p.id);
+        const row = document.createElement('div');
+        row.className = 'printable-item';
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:700;">${p.title}</div>
+            <div class="muted"><code>${p.file}</code> • +${p.xp} XP</div>
+          </div>
+          <div class="printable-actions">
+            <a class="btn" href="${p.file}" target="_blank" rel="noopener">Open / Print</a>
+            <label class="btn" style="cursor:pointer;">
+              <input type="checkbox" ${done ? 'checked' : ''} style="accent-color:var(--ok);" />
+              Done
+            </label>
+          </div>`;
+        row.querySelector('input').onchange = (e) => {
+          if (e.target.checked) {
+            if (!state.completedPrintables.includes(p.id)) state.completedPrintables.push(p.id);
+            touchStreak();
+          } else {
+            state.completedPrintables = state.completedPrintables.filter(x => x !== p.id);
+          }
+          saveState();
+          render();
+        };
+        printablesList.appendChild(row);
+      });
+
+      const wordsList = document.getElementById('wordsList');
+      wordsList.innerHTML = '';
+      state.trickyWords.forEach(w => {
+        const item = document.createElement('div');
+        item.className = 'word-item';
+        item.innerHTML = `
+          <span style="font-weight:700;${w.mastered ? 'text-decoration:line-through;color:var(--muted);' : ''}">${w.text}</span>
+          <button class="btn" type="button">${w.mastered ? 'Mastered ✓' : 'Mark Mastered'}</button>`;
+        item.querySelector('button').onclick = () => {
+          w.mastered = !w.mastered;
+          saveState();
+          render();
+        };
+        wordsList.appendChild(item);
+      });
+
+      const badgesGrid = document.getElementById('badgesGrid');
+      badgesGrid.innerHTML = '';
+      BADGES.forEach(b => {
+        const unlocked = b.check(state);
+        const card = document.createElement('div');
+        card.className = `badge ${unlocked ? 'unlocked' : ''}`;
+        card.innerHTML = `<div style="font-weight:700;">${unlocked ? '🏅' : '🔒'} ${b.name}</div><div class="muted">${b.desc}</div>`;
+        badgesGrid.appendChild(card);
+      });
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.onclick = () => { state.activeTab = btn.dataset.tab; saveState(); render(); };
+    });
+
+    document.getElementById('toggleSkipPickerBtn').onclick = () => {
+      document.getElementById('skipPicker').classList.toggle('hidden');
+    };
+
+    document.querySelectorAll('.reason-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.skippedDays[dayKey()] = { reason: btn.dataset.reason, date: new Date().toISOString().slice(0, 10) };
+        document.getElementById('skipPicker').classList.add('hidden');
+        saveState();
+        render();
+      };
+    });
+
+    document.getElementById('unskipBtn').onclick = () => {
+      delete state.skippedDays[dayKey()];
+      saveState();
+      render();
+    };
+
+    document.getElementById('wordForm').onsubmit = (e) => {
+      e.preventDefault();
+      const input = document.getElementById('wordInput');
+      const text = input.value.trim();
+      if (!text) return;
+      state.trickyWords.unshift({ id: String(Date.now()), text, mastered: false });
+      input.value = '';
+      saveState();
+      render();
+    };
+
+    document.getElementById('exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'year1-rocket-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById('resetBtn').onclick = () => {
+      if (!confirm('Reset all local Year 1 Rocket progress on this phone?')) return;
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
